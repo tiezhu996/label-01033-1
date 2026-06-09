@@ -1,0 +1,38 @@
+#ifndef ENEMY_H
+#define ENEMY_H
+
+#include "Bullet.h"
+#include <memory>
+
+class Enemy {
+public:
+    Enemy(float x, float y, int width, int height, int type = 0);
+    
+    void update();
+    void setBounds(int minX, int maxX, int minY, int maxY);
+    std::unique_ptr<Bullet> shoot();
+    void takeDamage(int damage);
+    
+    float getX() const { return x; }
+    float getY() const { return y; }
+    int getWidth() const { return width; }
+    int getHeight() const { return height; }
+    int getType() const { return type; }
+    int getHealth() const { return health; }
+    bool isDestroyed() const { return health <= 0; }
+    int getScoreValue() const;
+    
+private:
+    float x, y;
+    float vx, vy;
+    int width, height;
+    int type;
+    int health;
+    int shootCooldown;
+    int shootInterval;
+    int movePattern;
+    int patternTimer;
+    int minX, maxX, minY, maxY;
+};
+
+#endif // ENEMY_H

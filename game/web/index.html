@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Space Shooter - 外星飞船射击游戏</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <div class="stars" id="stars"></div>
+    
+    <div class="container">
+        <header class="header">
+            <h1 class="title">🚀 SPACE SHOOTER</h1>
+            <p class="subtitle">外星飞船射击游戏</p>
+        </header>
+        
+        <main class="main">
+            <div class="game-wrapper">
+                <iframe src="game.html" id="game-frame" allowfullscreen></iframe>
+            </div>
+            
+            <div class="info-panel">
+                <div class="info-card">
+                    <h3>🎮 操作说明</h3>
+                    <ul>
+                        <li><span class="key">← → ↑ ↓</span> 或 <span class="key">WASD</span> - 移动飞船</li>
+                        <li><span class="key">SPACE</span> - 发射子弹</li>
+                        <li><span class="key">ESC</span> - 暂停游戏</li>
+                        <li><span class="key">ENTER</span> - 开始/重新开始</li>
+                    </ul>
+                </div>
+                
+                <div class="info-card">
+                    <h3>👾 敌人类型</h3>
+                    <div class="enemy-list">
+                        <div class="enemy-item">
+                            <span class="enemy-icon green">●</span>
+                            <span>普通敌人 - 10分</span>
+                        </div>
+                        <div class="enemy-item">
+                            <span class="enemy-icon yellow">●</span>
+                            <span>快速敌人 - 15分</span>
+                        </div>
+                        <div class="enemy-item">
+                            <span class="enemy-icon red">●</span>
+                            <span>重型敌人 - 30分</span>
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="info-card">
+                    <h3>💡 游戏提示</h3>
+                    <ul>
+                        <li>躲避敌人和敌方子弹</li>
+                        <li>被击中后有短暂无敌时间</li>
+                        <li>敌人会越来越多越来越快</li>
+                        <li>挑战你的最高分！</li>
+                    </ul>
+                </div>
+            </div>
+        </main>
+        
+        <footer class="footer">
+            <p>使用 C++ & SDL2 & WebAssembly 构建 | Docker 容器化部署</p>
+        </footer>
+    </div>
+    
+    <script>
+        // 生成星星背景
+        const starsContainer = document.getElementById('stars');
+        for (let i = 0; i < 150; i++) {
+            const star = document.createElement('div');
+            star.className = 'star';
+            star.style.left = Math.random() * 100 + '%';
+            star.style.top = Math.random() * 100 + '%';
+            star.style.animationDelay = Math.random() * 3 + 's';
+            star.style.animationDuration = (Math.random() * 2 + 1) + 's';
+            starsContainer.appendChild(star);
+        }
+        
+        // 聚焦游戏
+        document.getElementById('game-frame').addEventListener('load', function() {
+            this.focus();
+        });
+    </script>
+</body>
+</html>

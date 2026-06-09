@@ -1,0 +1,115 @@
+# ======================
+# 通用忽略规则
+# ======================
+
+# 操作系统文件
+.DS_Store
+.DS_Store?
+._*
+.Spotlight-V100
+.Trashes
+ehthumbs.db
+Thumbs.db
+*.swp
+*.swo
+*~
+
+# IDE 和编辑器
+.idea/
+.vscode/
+*.sublime-project
+*.sublime-workspace
+*.code-workspace
+.project
+.classpath
+.settings/
+
+# ======================
+# C++ 项目忽略规则
+# ======================
+
+# 编译产物
+*.o
+*.obj
+*.so
+*.so.*
+*.dylib
+*.dll
+*.a
+*.lib
+*.exe
+*.out
+*.app
+*.dSYM/
+
+# 构建目录
+build/
+cmake-build-*/
+out/
+bin/
+lib/
+dist/
+
+# CMake 生成文件
+CMakeCache.txt
+CMakeFiles/
+cmake_install.cmake
+Makefile
+*.cmake
+!CMakeLists.txt
+
+# Emscripten 输出
+*.wasm
+*.js
+!game/web/*.js
+*.html
+!game/web/*.html
+*.data
+*.mem
+
+# ======================
+# Docker 忽略规则
+# ======================
+
+# Docker 卷和临时文件
+docker-compose.override.yml
+.docker/
+
+# ======================
+# 日志和临时文件
+# ======================
+
+*.log
+logs/
+tmp/
+temp/
+*.tmp
+*.temp
+*.cache
+
+# ======================
+# 依赖和包管理
+# ======================
+
+node_modules/
+vendor/
+.npm/
+.yarn/
+
+# ======================
+# 环境配置
+# ======================
+
+.env
+.env.local
+.env.*.local
+*.local
+
+# ======================
+# 测试和覆盖率
+# ======================
+
+coverage/
+*.gcno
+*.gcda
+*.gcov
