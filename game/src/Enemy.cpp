@@ -30,10 +30,20 @@ Enemy::Enemy(float x, float y, int width, int height, int type)
             vy = 1;
             shootInterval = 60;
             break;
+        case 3: // 精英敌人
+            health = 6;
+            vy = 2;
+            shootInterval = 45;
+            break;
     }
     
     // 随机移动模式
-    movePattern = std::rand() % 3;
+    if (type == 3) {
+        // 精英敌人使用专属威胁性移动模式
+        movePattern = 3 + (std::rand() % 2);
+    } else {
+        movePattern = std::rand() % 3;
+    }
     shootCooldown = std::rand() % shootInterval;
 }
 
@@ -52,6 +62,22 @@ void Enemy::update() {
                 vx = 2;
             } else {
                 vx = -2;
+            }
+            break;
+        case 3: // 精英追踪式（横向加速摆动 + 偶尔下冲）
+            vx = std::sin(patternTimer * 0.08f) * 5;
+            if (patternTimer % 180 < 30) {
+                vy = 5; // 突进
+            } else {
+                vy = 2;
+            }
+            break;
+        case 4: // 精英环绕式（更大幅度横向移动 + 节奏停顿）
+            vx = std::cos(patternTimer * 0.04f) * 6;
+            if (patternTimer % 120 < 20) {
+                vy = 0; // 短暂悬停伺机射击
+            } else {
+                vy = 2;
             }
             break;
     }
@@ -88,6 +114,7 @@ std::unique_ptr<Bullet> Enemy::shoot() {
     
     float bulletVY = 5;
     if (type == 2) bulletVY = 4; // 重型敌人子弹稍慢
+    if (type == 3) bulletVY = 6; // 精英敌人子弹稍快
     
     return std::make_unique<Bullet>(
         x + width / 2 - 3,
@@ -107,6 +134,7 @@ int Enemy::getScoreValue() const {
         case 0: return 10;  // 普通敌人
         case 1: return 15;  // 快速敌人
         case 2: return 30;  // 重型敌人
+        case 3: return 60;  // 精英敌人
         default: return 10;
     }
 }

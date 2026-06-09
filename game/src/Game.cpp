@@ -2,6 +2,9 @@
 #include <cstdlib>
 #include <ctime>
 #include <algorithm>
+#ifdef __EMSCRIPTEN__
+#include <emscripten.h>
+#endif
 
 Game::Game()
     : window(nullptr)
@@ -17,6 +20,7 @@ Game::Game()
     , bombEffect(0)
     , combo(0)
     , comboTimer(0)
+    , newRecord(false)
     , lastTime(0)
     , deltaTime(0) {
     std::srand(static_cast<unsigned>(std::time(nullptr)));
@@ -59,6 +63,9 @@ bool Game::init(const std::string& title, int width, int height) {
     // 初始化玩家
     player = std::make_unique<Player>(width / 2 - 25, height - 80, 50, 50);
     player->setBounds(0, width, 0, height);
+    
+    // 加载本地保存的最高分
+    loadHighScore();
     
     running = true;
     lastTime = SDL_GetTicks();
@@ -215,6 +222,10 @@ void Game::update() {
     if (player->getLives() <= 0) {
         if (score > highScore) {
             highScore = score;
+            newRecord = true;
+            saveHighScore();
+        } else {
+            newRecord = false;
         }
         state = GameState::GAME_OVER;
     }
@@ -272,6 +283,15 @@ void Game::render() {
 }
 
 void Game::spawnEnemy() {
+    // 小概率生成精英敌人，不影响原三种敌人生成逻辑
+    if (std::rand() % 100 < 8) {
+        int x = std::rand() % (screenWidth - 50);
+        auto elite = std::make_unique<Enemy>(x, -60, 50, 50, 3);
+        elite->setBounds(0, screenWidth, 0, screenHeight);
+        enemies.push_back(std::move(elite));
+        return;
+    }
+
     int x = std::rand() % (screenWidth - 40);
     int type = std::rand() % 3; // 3种敌人类型
     auto enemy = std::make_unique<Enemy>(x, -50, 40, 40, type);
@@ -413,6 +433,7 @@ void Game::resetGame() {
     bombEffect = 0;
     enemySpawnTimer = 0;
     enemySpawnInterval = 90;
+    newRecord = false;
 }
 
 void Game::renderUI() {
@@ -504,7 +525,13 @@ void Game::renderGameOver() {
     char highScoreText[64];
     snprintf(highScoreText, sizeof(highScoreText), "High Score: %d", highScore);
     renderer->renderText(highScoreText, screenWidth / 2 - 80, 320, {255, 215, 0, 255});
-    
+
+    if (newRecord) {
+        renderer->renderText("NEW RECORD!", screenWidth / 2 - 90, 360, {255, 100, 255, 255}, 1.4f);
+    } else {
+        renderer->renderText("Record not broken", screenWidth / 2 - 110, 370, {180, 180, 180, 255});
+    }
+
     renderer->renderText("Press ENTER to return", screenWidth / 2 - 110, 420, {200, 200, 200, 255});
 }
 
@@ -525,4 +552,24 @@ void Game::clean() {
         window = nullptr;
     }
     SDL_Quit();
+}
+
+void Game::loadHighScore() {
+#ifdef __EMSCRIPTEN__
+    int saved = EM_ASM_INT({
+        var v = parseInt(localStorage.getItem('space_shooter_high_score'));
+        return isNaN(v) ? 0 : v;
+    });
+    if (saved > 0) {
+        highScore = saved;
+    }
+#endif
+}
+
+void Game::saveHighScore() {
+#ifdef __EMSCRIPTEN__
+    EM_ASM({
+        localStorage.setItem('space_shooter_high_score', String($0));
+    }, highScore);
+#endif
 }
