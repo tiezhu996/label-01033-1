@@ -7,51 +7,94 @@ Enemy::Enemy(float x, float y, int width, int height, int type)
     , width(width), height(height)
     , type(type)
     , health(1)
+    , maxHealth(1)
     , shootCooldown(0)
     , shootInterval(120)
     , movePattern(0)
     , patternTimer(0)
-    , minX(0), maxX(800), minY(0), maxY(600) {
+    , minX(0), maxX(800), minY(0), maxY(600)
+    , targetX(0), targetY(0)
+    , burstCount(0) {
     
-    // 根据类型设置属性
     switch (type) {
-        case 0: // 普通敌人
+        case 0:
             health = 1;
+            maxHealth = 1;
             vy = 2;
             shootInterval = 120;
             break;
-        case 1: // 快速敌人
+        case 1:
             health = 1;
+            maxHealth = 1;
             vy = 4;
             shootInterval = 180;
             break;
-        case 2: // 重型敌人
+        case 2:
             health = 3;
+            maxHealth = 3;
             vy = 1;
             shootInterval = 60;
             break;
+        case 3:
+            health = 5;
+            maxHealth = 5;
+            vy = 1.5f;
+            shootInterval = 90;
+            width = 50;
+            height = 50;
+            break;
     }
     
-    // 随机移动模式
     movePattern = std::rand() % 3;
     shootCooldown = std::rand() % shootInterval;
 }
 
 void Enemy::update() {
+    update(x, y);
+}
+
+void Enemy::update(float playerX, float playerY) {
     patternTimer++;
+    targetX = playerX;
+    targetY = playerY;
     
-    // 移动模式
-    switch (movePattern) {
-        case 0: // 直线下落
+    switch (type) {
+        case 0:
+        case 1:
+        case 2:
+            switch (movePattern) {
+                case 0:
+                    break;
+                case 1:
+                    vx = std::sin(patternTimer * 0.05f) * 3;
+                    break;
+                case 2:
+                    if (patternTimer % 60 < 30) {
+                        vx = 2;
+                    } else {
+                        vx = -2;
+                    }
+                    break;
+            }
             break;
-        case 1: // 正弦波移动
-            vx = std::sin(patternTimer * 0.05f) * 3;
-            break;
-        case 2: // Z字形移动
-            if (patternTimer % 60 < 30) {
-                vx = 2;
-            } else {
-                vx = -2;
+            
+        case 3:
+            {
+                float dx = playerX - x;
+                float dy = playerY - y;
+                float dist = std::sqrt(dx * dx + dy * dy);
+                if (dist > 0) {
+                    float trackSpeed = 1.8f;
+                    vx = (dx / dist) * trackSpeed + std::sin(patternTimer * 0.08f) * 2.5f;
+                }
+                
+                if (y < 80) {
+                    vy = 1.5f;
+                } else if (y > maxY * 0.4f) {
+                    vy = -0.8f;
+                } else {
+                    vy = std::sin(patternTimer * 0.03f) * 1.2f;
+                }
             }
             break;
     }
@@ -59,7 +102,6 @@ void Enemy::update() {
     x += vx;
     y += vy;
     
-    // 水平边界反弹
     if (x < minX) {
         x = minX;
         vx = std::abs(vx);
@@ -69,7 +111,6 @@ void Enemy::update() {
         vx = -std::abs(vx);
     }
     
-    // 射击冷却
     if (shootCooldown > 0) shootCooldown--;
 }
 
@@ -80,22 +121,56 @@ void Enemy::setBounds(int minX, int maxX, int minY, int maxY) {
     this->maxY = maxY;
 }
 
-std::unique_ptr<Bullet> Enemy::shoot() {
-    if (shootCooldown > 0) return nullptr;
-    if (y < 0 || y > maxY * 0.6) return nullptr; // 只在屏幕上半部分射击
+std::vector<std::unique_ptr<Bullet>> Enemy::shoot() {
+    std::vector<std::unique_ptr<Bullet>> bullets;
+    
+    if (shootCooldown > 0) return bullets;
+    if (y < 0 || y > maxY * 0.7) return bullets;
     
     shootCooldown = shootInterval;
     
-    float bulletVY = 5;
-    if (type == 2) bulletVY = 4; // 重型敌人子弹稍慢
+    switch (type) {
+        case 0:
+        case 1:
+        case 2:
+            {
+                float bulletVY = (type == 2) ? 4.0f : 5.0f;
+                bullets.push_back(std::make_unique<Bullet>(
+                    x + width / 2 - 3,
+                    y + height,
+                    6, 12,
+                    0, bulletVY,
+                    false
+                ));
+            }
+            break;
+            
+        case 3:
+            {
+                float cx = x + width / 2 - 3;
+                float cy = y + height;
+                float dx = targetX - x;
+                float dy = targetY - y;
+                float dist = std::sqrt(dx * dx + dy * dy);
+                float baseVx = 0, baseVy = 5;
+                if (dist > 0) {
+                    baseVx = (dx / dist) * 4;
+                    baseVy = (dy / dist) * 4;
+                }
+                
+                for (int i = -1; i <= 1; i++) {
+                    float angle = i * 0.3f;
+                    float vx = baseVx * std::cos(angle) - baseVy * std::sin(angle);
+                    float vy = baseVx * std::sin(angle) + baseVy * std::cos(angle);
+                    bullets.push_back(std::make_unique<Bullet>(
+                        cx, cy, 8, 8, vx, vy, false
+                    ));
+                }
+            }
+            break;
+    }
     
-    return std::make_unique<Bullet>(
-        x + width / 2 - 3,
-        y + height,
-        6, 12,
-        0, bulletVY,  // 向下移动
-        false         // 敌人子弹
-    );
+    return bullets;
 }
 
 void Enemy::takeDamage(int damage) {
@@ -104,9 +179,10 @@ void Enemy::takeDamage(int damage) {
 
 int Enemy::getScoreValue() const {
     switch (type) {
-        case 0: return 10;  // 普通敌人
-        case 1: return 15;  // 快速敌人
-        case 2: return 30;  // 重型敌人
+        case 0: return 10;
+        case 1: return 15;
+        case 2: return 30;
+        case 3: return 50;
         default: return 10;
     }
 }

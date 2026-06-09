@@ -2,6 +2,9 @@
 #include <cstdlib>
 #include <ctime>
 #include <algorithm>
+#include <SDL2/SDL.h>
+#include <emscripten.h>
+#include <cstdio>
 
 Game::Game()
     : window(nullptr)
@@ -10,6 +13,7 @@ Game::Game()
     , state(GameState::MENU)
     , score(0)
     , highScore(0)
+    , newRecord(false)
     , enemySpawnTimer(0)
     , enemySpawnInterval(90)
     , screenWidth(800)
@@ -26,9 +30,34 @@ Game::~Game() {
     clean();
 }
 
+EM_JS(int, js_get_highscore, (), {
+    try {
+        var val = localStorage.getItem('spaceshooter_highscore');
+        return val ? parseInt(val, 10) : 0;
+    } catch(e) {
+        return 0;
+    }
+});
+
+EM_JS(void, js_set_highscore, (int score), {
+    try {
+        localStorage.setItem('spaceshooter_highscore', score.toString());
+    } catch(e) {}
+});
+
+void Game::loadHighScore() {
+    highScore = js_get_highscore();
+}
+
+void Game::saveHighScore() {
+    js_set_highscore(highScore);
+}
+
 bool Game::init(const std::string& title, int width, int height) {
     screenWidth = width;
     screenHeight = height;
+    
+    loadHighScore();
     
     if (SDL_Init(SDL_INIT_VIDEO | SDL_INIT_AUDIO) < 0) {
         SDL_Log("SDL init failed: %s", SDL_GetError());
@@ -56,7 +85,6 @@ bool Game::init(const std::string& title, int width, int height) {
     
     renderer = std::make_unique<Renderer>(sdlRenderer, width, height);
     
-    // 初始化玩家
     player = std::make_unique<Player>(width / 2 - 25, height - 80, 50, 50);
     player->setBounds(0, width, 0, height);
     
@@ -99,7 +127,6 @@ void Game::handleEvents() {
     
     const Uint8* keystate = SDL_GetKeyboardState(nullptr);
     
-    // 移动控制
     float dx = 0, dy = 0;
     if (keystate[SDL_SCANCODE_LEFT] || keystate[SDL_SCANCODE_A]) dx -= 1;
     if (keystate[SDL_SCANCODE_RIGHT] || keystate[SDL_SCANCODE_D]) dx += 1;
@@ -108,7 +135,6 @@ void Game::handleEvents() {
     
     player->setVelocity(dx * 6.0f, dy * 6.0f);
     
-    // 射击
     if (keystate[SDL_SCANCODE_SPACE]) {
         auto bullets = player->shoot();
         for (auto& bullet : bullets) {
@@ -124,12 +150,10 @@ void Game::update() {
     
     if (state != GameState::PLAYING) return;
     
-    // 炸弹效果
     if (bombEffect > 0) {
         bombEffect--;
     }
     
-    // 连击计时
     if (comboTimer > 0) {
         comboTimer--;
         if (comboTimer <= 0) {
@@ -137,32 +161,29 @@ void Game::update() {
         }
     }
     
-    // 更新玩家
     player->update();
     
-    // 生成敌人
     enemySpawnTimer++;
     if (enemySpawnTimer >= enemySpawnInterval) {
         spawnEnemy();
         enemySpawnTimer = 0;
-        // 逐渐加快敌人生成速度
         if (enemySpawnInterval > 30) {
             enemySpawnInterval--;
         }
     }
     
-    // 更新敌人
+    float px = player->getX() + player->getWidth() / 2;
+    float py = player->getY() + player->getHeight() / 2;
+    
     for (auto& enemy : enemies) {
-        enemy->update();
+        enemy->update(px, py);
         
-        // 敌人射击
-        auto bullet = enemy->shoot();
-        if (bullet) {
+        auto bullets = enemy->shoot();
+        for (auto& bullet : bullets) {
             enemyBullets.push_back(std::move(bullet));
         }
     }
     
-    // 更新子弹
     for (auto& bullet : playerBullets) {
         bullet->update();
     }
@@ -170,12 +191,10 @@ void Game::update() {
         bullet->update();
     }
     
-    // 更新道具
     for (auto& powerUp : powerUps) {
         powerUp->update();
     }
     
-    // 移除超出屏幕的对象
     enemies.erase(
         std::remove_if(enemies.begin(), enemies.end(),
             [this](const std::unique_ptr<Enemy>& e) {
@@ -195,7 +214,7 @@ void Game::update() {
     enemyBullets.erase(
         std::remove_if(enemyBullets.begin(), enemyBullets.end(),
             [this](const std::unique_ptr<Bullet>& b) {
-                return !b->isActive() || b->getY() > screenHeight;
+                return !b->isActive() || b->getY() > screenHeight || b->getY() < -50 || b->getX() < -50 || b->getX() > screenWidth + 50;
             }),
         enemyBullets.end()
     );
@@ -208,13 +227,14 @@ void Game::update() {
         powerUps.end()
     );
     
-    // 碰撞检测
     checkCollisions();
     
-    // 检查游戏结束
     if (player->getLives() <= 0) {
+        newRecord = false;
         if (score > highScore) {
             highScore = score;
+            newRecord = true;
+            saveHighScore();
         }
         state = GameState::GAME_OVER;
     }
@@ -224,14 +244,12 @@ void Game::render() {
     SDL_SetRenderDrawColor(sdlRenderer, 10, 10, 30, 255);
     SDL_RenderClear(sdlRenderer);
     
-    // 炸弹效果（屏幕闪白）
     if (bombEffect > 20) {
         SDL_SetRenderDrawColor(sdlRenderer, 255, 255, 255, 200);
         SDL_Rect fullScreen = {0, 0, screenWidth, screenHeight};
         SDL_RenderFillRect(sdlRenderer, &fullScreen);
     }
     
-    // 渲染星空背景
     renderer->renderStarfield();
     
     if (state == GameState::MENU) {
@@ -239,12 +257,10 @@ void Game::render() {
     } else if (state == GameState::GAME_OVER) {
         renderGameOver();
     } else {
-        // 渲染道具
         for (auto& powerUp : powerUps) {
             renderer->renderPowerUp(*powerUp);
         }
         
-        // 渲染游戏对象
         for (auto& enemy : enemies) {
             renderer->renderEnemy(*enemy);
         }
@@ -259,7 +275,6 @@ void Game::render() {
         
         renderer->renderPlayer(*player);
         
-        // 渲染UI
         renderUI();
         
         if (state == GameState::PAUSED) {
@@ -273,14 +288,20 @@ void Game::render() {
 
 void Game::spawnEnemy() {
     int x = std::rand() % (screenWidth - 40);
-    int type = std::rand() % 3; // 3种敌人类型
+    int type = std::rand() % 3;
     auto enemy = std::make_unique<Enemy>(x, -50, 40, 40, type);
     enemy->setBounds(0, screenWidth, 0, screenHeight);
     enemies.push_back(std::move(enemy));
+    
+    if (std::rand() % 12 == 0) {
+        int ex = std::rand() % (screenWidth - 60);
+        auto elite = std::make_unique<Enemy>(ex, -70, 50, 50, 3);
+        elite->setBounds(0, screenWidth, 0, screenHeight);
+        enemies.push_back(std::move(elite));
+    }
 }
 
 void Game::spawnPowerUp(float x, float y) {
-    // 30% 概率掉落道具
     if (std::rand() % 100 < 30) {
         int typeRand = std::rand() % 100;
         PowerUpType type;
@@ -308,18 +329,15 @@ void Game::spawnPowerUp(float x, float y) {
 void Game::triggerBomb() {
     bombEffect = 30;
     
-    // 消灭所有敌人
     for (auto& enemy : enemies) {
         score += enemy->getScoreValue();
     }
     enemies.clear();
     
-    // 清除所有敌方子弹
     enemyBullets.clear();
 }
 
 void Game::checkCollisions() {
-    // 玩家子弹与敌人碰撞
     for (auto& bullet : playerBullets) {
         if (!bullet->isActive()) continue;
         
@@ -327,7 +345,6 @@ void Game::checkCollisions() {
             if (bullet->collidesWith((*it)->getX(), (*it)->getY(), 
                                       (*it)->getWidth(), (*it)->getHeight())) {
                 
-                // 非穿透子弹命中后消失
                 if (!bullet->isPiercing()) {
                     bullet->setActive(false);
                 }
@@ -335,14 +352,12 @@ void Game::checkCollisions() {
                 (*it)->takeDamage(bullet->getDamage());
                 
                 if ((*it)->isDestroyed()) {
-                    // 连击奖励
                     combo++;
-                    comboTimer = 60;  // 1秒内连击有效
+                    comboTimer = 60;
                     int comboBonus = combo > 1 ? (combo - 1) * 5 : 0;
                     
                     score += (*it)->getScoreValue() + comboBonus;
                     
-                    // 掉落道具
                     spawnPowerUp((*it)->getX() + (*it)->getWidth() / 2, (*it)->getY());
                     
                     it = enemies.erase(it);
@@ -357,7 +372,6 @@ void Game::checkCollisions() {
         }
     }
     
-    // 道具与玩家碰撞
     for (auto& powerUp : powerUps) {
         if (!powerUp->isActive()) continue;
         
@@ -372,11 +386,10 @@ void Game::checkCollisions() {
             }
             
             powerUp->setActive(false);
-            score += 5;  // 拾取道具加分
+            score += 5;
         }
     }
     
-    // 敌人子弹与玩家碰撞
     for (auto& bullet : enemyBullets) {
         if (!bullet->isActive()) continue;
         
@@ -387,7 +400,6 @@ void Game::checkCollisions() {
         }
     }
     
-    // 敌人与玩家碰撞
     for (auto it = enemies.begin(); it != enemies.end();) {
         if (player->collidesWith((*it)->getX(), (*it)->getY(),
                                   (*it)->getWidth(), (*it)->getHeight())) {
@@ -413,27 +425,24 @@ void Game::resetGame() {
     bombEffect = 0;
     enemySpawnTimer = 0;
     enemySpawnInterval = 90;
+    newRecord = false;
 }
 
 void Game::renderUI() {
-    // 分数
     char scoreText[64];
     snprintf(scoreText, sizeof(scoreText), "Score: %d", score);
     renderer->renderText(scoreText, 10, 10, {255, 255, 255, 255});
     
-    // 最高分
     char highScoreText[64];
     snprintf(highScoreText, sizeof(highScoreText), "High: %d", highScore);
     renderer->renderText(highScoreText, 10, 35, {255, 215, 0, 255});
     
-    // 连击显示
     if (combo > 1) {
         char comboText[32];
         snprintf(comboText, sizeof(comboText), "x%d COMBO!", combo);
         renderer->renderText(comboText, 10, 60, {255, 100, 100, 255});
     }
     
-    // 当前武器
     if (player->getCurrentWeapon() != BulletType::NORMAL) {
         const char* weaponName = "";
         SDL_Color weaponColor = {255, 255, 255, 255};
@@ -457,7 +466,6 @@ void Game::renderUI() {
         
         renderer->renderText(weaponName, screenWidth / 2 - 30, 10, weaponColor);
         
-        // 武器剩余时间条
         int barWidth = 60;
         int remainingWidth = (player->getWeaponTimer() * barWidth) / 600;
         SDL_Rect barBg = {screenWidth / 2 - 30, 30, barWidth, 6};
@@ -469,12 +477,10 @@ void Game::renderUI() {
         SDL_RenderFillRect(sdlRenderer, &barFill);
     }
     
-    // 护盾指示
     if (player->hasShield()) {
         renderer->renderText("SHIELD", screenWidth - 80, 40, {0, 200, 255, 255});
     }
     
-    // 生命值
     renderer->renderLives(player->getLives(), screenWidth - 120, 10);
 }
 
@@ -495,20 +501,28 @@ void Game::renderMenu() {
 }
 
 void Game::renderGameOver() {
-    renderer->renderText("GAME OVER", screenWidth / 2 - 100, 180, {255, 0, 0, 255}, 2.0f);
+    renderer->renderText("GAME OVER", screenWidth / 2 - 100, 150, {255, 0, 0, 255}, 2.0f);
     
     char scoreText[64];
     snprintf(scoreText, sizeof(scoreText), "Final Score: %d", score);
-    renderer->renderText(scoreText, screenWidth / 2 - 80, 280, {255, 255, 255, 255});
+    renderer->renderText(scoreText, screenWidth / 2 - 80, 250, {255, 255, 255, 255});
     
     char highScoreText[64];
     snprintf(highScoreText, sizeof(highScoreText), "High Score: %d", highScore);
-    renderer->renderText(highScoreText, screenWidth / 2 - 80, 320, {255, 215, 0, 255});
+    renderer->renderText(highScoreText, screenWidth / 2 - 80, 290, {255, 215, 0, 255});
+    
+    if (newRecord) {
+        renderer->renderText("NEW RECORD!", screenWidth / 2 - 100, 350, {255, 255, 0, 255}, 1.5f);
+    } else {
+        renderer->renderText("Keep trying!", screenWidth / 2 - 80, 350, {150, 150, 150, 255});
+    }
     
     renderer->renderText("Press ENTER to return", screenWidth / 2 - 110, 420, {200, 200, 200, 255});
 }
 
 void Game::clean() {
+    saveHighScore();
+    
     player.reset();
     enemies.clear();
     playerBullets.clear();
