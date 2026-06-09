@@ -30,10 +30,19 @@ Enemy::Enemy(float x, float y, int width, int height, int type)
             vy = 1;
             shootInterval = 60;
             break;
+        case 3: // 精英敌人
+            health = 6;
+            vy = 1.5f;
+            shootInterval = 45;
+            break;
     }
     
     // 随机移动模式
-    movePattern = std::rand() % 3;
+    if (type == 3) {
+        movePattern = 3; // 精英敌人使用特殊移动模式
+    } else {
+        movePattern = std::rand() % 3;
+    }
     shootCooldown = std::rand() % shootInterval;
 }
 
@@ -52,6 +61,17 @@ void Enemy::update() {
                 vx = 2;
             } else {
                 vx = -2;
+            }
+            break;
+        case 3: // 精英敌人特殊移动模式：螺旋追踪式
+            // 先快速下降到屏幕1/3处，然后开始左右快速移动并缓慢下降
+            if (y < maxY * 0.3f) {
+                vy = 2.5f;
+                vx = std::sin(patternTimer * 0.08f) * 4;
+            } else {
+                // 进入攻击区域后，速度变慢但横向移动更剧烈
+                vy = 0.8f;
+                vx = std::sin(patternTimer * 0.06f) * 5 + std::sin(patternTimer * 0.15f) * 2;
             }
             break;
     }
@@ -107,6 +127,7 @@ int Enemy::getScoreValue() const {
         case 0: return 10;  // 普通敌人
         case 1: return 15;  // 快速敌人
         case 2: return 30;  // 重型敌人
+        case 3: return 80;  // 精英敌人
         default: return 10;
     }
 }

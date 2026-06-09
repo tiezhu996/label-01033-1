@@ -190,7 +190,7 @@ void Renderer::renderEnemy(const Enemy& enemy) {
             accentColor = {255, 255, 100, 255};
             glowColor = {255, 255, 50, 100};
             break;
-        case 2: // 重型敌人 - 红色重甲
+        case 2: { // 重型敌人 - 红色重甲
             mainColor = {200, 50, 50, 255};
             accentColor = {255, 100, 100, 255};
             glowColor = {255, 50, 50, 100};
@@ -200,6 +200,21 @@ void Renderer::renderEnemy(const Enemy& enemy) {
             drawRect(x + 2, y - 10, barWidth, 5, {50, 50, 50, 200});
             drawRect(x + 2, y - 10, healthWidth, 5, {255, 50, 50, 255});
             break;
+        }
+        case 3: { // 精英敌人 - 紫金精英
+            mainColor = {180, 50, 200, 255};
+            accentColor = {255, 215, 0, 255};
+            glowColor = {200, 100, 255, 120};
+            // 显示血量条（精英敌人6点血）
+            int eliteBarWidth = w - 4;
+            int eliteHealthWidth = (enemy.getHealth() * eliteBarWidth) / 6;
+            drawRect(x + 2, y - 12, eliteBarWidth, 6, {30, 30, 50, 220});
+            drawRect(x + 2, y - 12, eliteHealthWidth, 6, {255, 215, 0, 255});
+            // 外发光效果
+            int glowPulse = (SDL_GetTicks() / 80) % 8;
+            drawCircleOutline(x + w/2, y + h/2, w/2 + 4 + glowPulse, {255, 215, 0, 60});
+            break;
+        }
     }
     
     // 根据类型绘制不同造型
@@ -222,7 +237,7 @@ void Renderer::renderEnemy(const Enemy& enemy) {
         drawTriangle(x + w/2, y + h*0.8f, x + w/4, y + h*0.2f, x + w*3/4, y + h*0.2f, accentColor);
         drawCircle(x + w/2, y + h*0.4f, 5, {255, 200, 100, 255});
         
-    } else {
+    } else if (type == 2) {
         // 重型装甲造型
         drawRect(x + 5, y + 5, w - 10, h - 10, mainColor);
         drawRect(x + 10, y + 10, w - 20, h - 20, accentColor);
@@ -235,6 +250,34 @@ void Renderer::renderEnemy(const Enemy& enemy) {
         int pulse = (SDL_GetTicks() / 100) % 10;
         drawCircle(x + w/2, y + h/2, 8 + pulse/2, {255, 100, 100, 255});
         drawCircle(x + w/2, y + h/2, 5, {255, 200, 200, 255});
+        
+    } else {
+        // 精英敌人 - 紫金精英战舰造型
+        // 主体 - 六边形战舰
+        drawTriangle(x + w/2, y, x, y + h/3, x + w, y + h/3, mainColor);
+        drawRect(x + 5, y + h/3, w - 10, h/3, mainColor);
+        drawTriangle(x + w/2, y + h, x, y + h*2/3, x + w, y + h*2/3, mainColor);
+        
+        // 金色装饰边框
+        drawTriangle(x + w/2, y + 3, x + 8, y + h/3 - 2, x + w - 8, y + h/3 - 2, accentColor);
+        drawRect(x + 8, y + h/3 + 2, w - 16, 3, accentColor);
+        drawRect(x + 8, y + h*2/3 - 5, w - 16, 3, accentColor);
+        
+        // 中央核心 - 脉动能量核心
+        int corePulse = (SDL_GetTicks() / 60) % 12;
+        drawCircle(x + w/2, y + h/2, 10 + corePulse/2, {255, 100, 255, 220});
+        drawCircle(x + w/2, y + h/2, 6 + corePulse/3, {255, 200, 255, 255});
+        drawCircle(x + w/2, y + h/2, 3, {255, 255, 200, 255});
+        
+        // 侧翼武器
+        drawRect(x - 3, y + h/3, 6, h/3, mainColor);
+        drawRect(x + w - 3, y + h/3, 6, h/3, mainColor);
+        drawRect(x - 5, y + h/2 - 2, 4, 4, accentColor);
+        drawRect(x + w + 1, y + h/2 - 2, 4, 4, accentColor);
+        
+        // 顶部和底部装饰
+        drawCircle(x + w/2, y + 4, 3, accentColor);
+        drawCircle(x + w/2, y + h - 4, 3, accentColor);
     }
 }
 
