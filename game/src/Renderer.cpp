@@ -201,6 +201,17 @@ void Renderer::renderEnemy(const Enemy& enemy) {
             drawRect(x + 2, y - 10, healthWidth, 5, {255, 50, 50, 255});
             break;
     }
+
+    // 精英敌人专属配色与血量条
+    if (type == 3) {
+        mainColor = {180, 80, 220, 255};
+        accentColor = {230, 180, 255, 255};
+        glowColor = {200, 100, 255, 120};
+        int eliteBar = w - 4;
+        int eliteHealth = (enemy.getHealth() * eliteBar) / 6;
+        drawRect(x + 2, y - 10, eliteBar, 5, {50, 50, 50, 200});
+        drawRect(x + 2, y - 10, eliteHealth, 5, {220, 120, 255, 255});
+    }
     
     // 根据类型绘制不同造型
     if (type == 0) {
@@ -222,7 +233,7 @@ void Renderer::renderEnemy(const Enemy& enemy) {
         drawTriangle(x + w/2, y + h*0.8f, x + w/4, y + h*0.2f, x + w*3/4, y + h*0.2f, accentColor);
         drawCircle(x + w/2, y + h*0.4f, 5, {255, 200, 100, 255});
         
-    } else {
+    } else if (type == 2) {
         // 重型装甲造型
         drawRect(x + 5, y + 5, w - 10, h - 10, mainColor);
         drawRect(x + 10, y + 10, w - 20, h - 20, accentColor);
@@ -235,6 +246,30 @@ void Renderer::renderEnemy(const Enemy& enemy) {
         int pulse = (SDL_GetTicks() / 100) % 10;
         drawCircle(x + w/2, y + h/2, 8 + pulse/2, {255, 100, 100, 255});
         drawCircle(x + w/2, y + h/2, 5, {255, 200, 200, 255});
+    } else if (type == 3) {
+        // 精英敌人 - 紫色菱形战舰
+        int cx = x + w / 2;
+        int cy = y + h / 2;
+
+        // 外发光
+        drawGlow(cx, cy, w / 2 + 4, glowColor);
+
+        // 菱形主体
+        drawTriangle(cx, y, x, cy, cx, y + h, mainColor);
+        drawTriangle(cx, y, x + w, cy, cx, y + h, mainColor);
+
+        // 内部菱形高光
+        drawTriangle(cx, y + h/4, x + w/4, cy, cx, y + h*3/4, accentColor);
+        drawTriangle(cx, y + h/4, x + w*3/4, cy, cx, y + h*3/4, accentColor);
+
+        // 翼侧装甲
+        drawRect(x - 2, cy - 3, 6, 6, mainColor);
+        drawRect(x + w - 4, cy - 3, 6, 6, mainColor);
+
+        // 脉冲核心
+        int elitePulse = (SDL_GetTicks() / 80) % 12;
+        drawCircle(cx, cy, 4 + elitePulse / 3, {255, 230, 255, 255});
+        drawCircle(cx, cy, 2, {255, 255, 255, 255});
     }
 }
 

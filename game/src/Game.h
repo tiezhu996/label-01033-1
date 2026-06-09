@@ -41,6 +41,8 @@ private:
     void renderUI();
     void renderMenu();
     void renderGameOver();
+    void loadHighScore();
+    void saveHighScore();
     
     SDL_Window* window;
     SDL_Renderer* sdlRenderer;
@@ -63,6 +65,7 @@ private:
     int bombEffect;  // 炸弹效果计时
     int combo;       // 连击数
     int comboTimer;  // 连击计时
+    bool newRecord;  // 本局是否打破最高分纪录
     
     Uint32 lastTime;
     float deltaTime;
