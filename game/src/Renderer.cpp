@@ -180,36 +180,42 @@ void Renderer::renderEnemy(const Enemy& enemy) {
     SDL_Color mainColor, accentColor, glowColor;
     
     switch (type) {
-        case 0: // 普通敌人 - 绿色飞碟
+        case 0:
             mainColor = {50, 200, 50, 255};
             accentColor = {100, 255, 100, 255};
             glowColor = {50, 255, 50, 100};
             break;
-        case 1: // 快速敌人 - 黄色战机
+        case 1:
             mainColor = {200, 200, 50, 255};
             accentColor = {255, 255, 100, 255};
             glowColor = {255, 255, 50, 100};
             break;
-        case 2: // 重型敌人 - 红色重甲
+        case 2:
             mainColor = {200, 50, 50, 255};
             accentColor = {255, 100, 100, 255};
             glowColor = {255, 50, 50, 100};
-            // 显示血量条
-            int barWidth = w - 4;
-            int healthWidth = (enemy.getHealth() * barWidth) / 3;
-            drawRect(x + 2, y - 10, barWidth, 5, {50, 50, 50, 200});
-            drawRect(x + 2, y - 10, healthWidth, 5, {255, 50, 50, 255});
             break;
+        case 3:
+            mainColor = {180, 50, 255, 255};
+            accentColor = {220, 130, 255, 255};
+            glowColor = {200, 50, 255, 100};
+            break;
+    }
+    
+    if (type == 2 || type == 3) {
+        int barWidth = w - 4;
+        int healthWidth = (enemy.getHealth() * barWidth) / enemy.getMaxHealth();
+        drawRect(x + 2, y - 10, barWidth, 5, {50, 50, 50, 200});
+        SDL_Color barColor = (type == 3) ? SDL_Color{180, 50, 255, 255} : SDL_Color{255, 50, 50, 255};
+        drawRect(x + 2, y - 10, healthWidth, 5, barColor);
     }
     
     // 根据类型绘制不同造型
     if (type == 0) {
-        // 飞碟造型
         drawCircle(x + w/2, y + h/2, w/2 - 2, mainColor);
         drawCircle(x + w/2, y + h/3, w/4, accentColor);
         drawRect(x + 2, y + h/2 - 2, w - 4, 8, mainColor);
         
-        // 灯光
         int lightPhase = (SDL_GetTicks() / 150) % 4;
         if (lightPhase == 0) drawCircle(x + w/4, y + h*2/3, 4, {255, 255, 0, 255});
         if (lightPhase == 1) drawCircle(x + w/2, y + h*2/3 + 2, 4, {255, 255, 0, 255});
@@ -217,24 +223,40 @@ void Renderer::renderEnemy(const Enemy& enemy) {
         if (lightPhase == 3) drawCircle(x + w/2, y + h*2/3 + 2, 4, {255, 255, 0, 255});
         
     } else if (type == 1) {
-        // 快速战机造型
         drawTriangle(x + w/2, y + h, x, y, x + w, y, mainColor);
         drawTriangle(x + w/2, y + h*0.8f, x + w/4, y + h*0.2f, x + w*3/4, y + h*0.2f, accentColor);
         drawCircle(x + w/2, y + h*0.4f, 5, {255, 200, 100, 255});
         
-    } else {
-        // 重型装甲造型
+    } else if (type == 2) {
         drawRect(x + 5, y + 5, w - 10, h - 10, mainColor);
         drawRect(x + 10, y + 10, w - 20, h - 20, accentColor);
         
-        // 装甲板
         drawRect(x, y + h/4, 8, h/2, mainColor);
         drawRect(x + w - 8, y + h/4, 8, h/2, mainColor);
         
-        // 核心
         int pulse = (SDL_GetTicks() / 100) % 10;
         drawCircle(x + w/2, y + h/2, 8 + pulse/2, {255, 100, 100, 255});
         drawCircle(x + w/2, y + h/2, 5, {255, 200, 200, 255});
+        
+    } else if (type == 3) {
+        drawTriangle(x + w/2, y, x, y + h/2, x + w, y + h/2, mainColor);
+        drawTriangle(x + w/2, y + h, x, y + h/2, x + w, y + h/2, mainColor);
+        
+        drawTriangle(x + w/2, y + 5, x + 8, y + h/2, x + w - 8, y + h/2, accentColor);
+        drawTriangle(x + w/2, y + h - 5, x + 8, y + h/2, x + w - 8, y + h/2, accentColor);
+        
+        int pulse = (SDL_GetTicks() / 80) % 12;
+        drawCircle(x + w/2, y + h/2, 10 + pulse/2, {220, 100, 255, 255});
+        drawCircle(x + w/2, y + h/2, 6, {255, 200, 255, 255});
+        
+        drawGlow(x + w/2, y + h/2, w/2 + 5, glowColor);
+        
+        int phase = (SDL_GetTicks() / 200) % 4;
+        SDL_Color orbColor = {255, 200, 255, 255};
+        if (phase == 0) drawCircle(x + 3, y + h/2, 3, orbColor);
+        if (phase == 1) drawCircle(x + w/2, y + 3, 3, orbColor);
+        if (phase == 2) drawCircle(x + w - 3, y + h/2, 3, orbColor);
+        if (phase == 3) drawCircle(x + w/2, y + h - 3, 3, orbColor);
     }
 }
 

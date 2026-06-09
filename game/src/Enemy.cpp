@@ -7,6 +7,7 @@ Enemy::Enemy(float x, float y, int width, int height, int type)
     , width(width), height(height)
     , type(type)
     , health(1)
+    , maxHealth(1)
     , shootCooldown(0)
     , shootInterval(120)
     , movePattern(0)
@@ -15,25 +16,36 @@ Enemy::Enemy(float x, float y, int width, int height, int type)
     
     // 根据类型设置属性
     switch (type) {
-        case 0: // 普通敌人
+        case 0:
             health = 1;
+            maxHealth = 1;
             vy = 2;
             shootInterval = 120;
             break;
-        case 1: // 快速敌人
+        case 1:
             health = 1;
+            maxHealth = 1;
             vy = 4;
             shootInterval = 180;
             break;
-        case 2: // 重型敌人
+        case 2:
             health = 3;
+            maxHealth = 3;
             vy = 1;
             shootInterval = 60;
             break;
+        case 3:
+            health = 6;
+            maxHealth = 6;
+            vy = 1.5f;
+            shootInterval = 35;
+            movePattern = 3;
+            break;
     }
     
-    // 随机移动模式
-    movePattern = std::rand() % 3;
+    if (type != 3) {
+        movePattern = std::rand() % 3;
+    }
     shootCooldown = std::rand() % shootInterval;
 }
 
@@ -47,12 +59,16 @@ void Enemy::update() {
         case 1: // 正弦波移动
             vx = std::sin(patternTimer * 0.05f) * 3;
             break;
-        case 2: // Z字形移动
+        case 2:
             if (patternTimer % 60 < 30) {
                 vx = 2;
             } else {
                 vx = -2;
             }
+            break;
+        case 3:
+            vx = std::sin(patternTimer * 0.03f) * 5.0f;
+            vy = 1.5f + std::abs(std::cos(patternTimer * 0.02f)) * 2.0f;
             break;
     }
     
@@ -87,14 +103,20 @@ std::unique_ptr<Bullet> Enemy::shoot() {
     shootCooldown = shootInterval;
     
     float bulletVY = 5;
-    if (type == 2) bulletVY = 4; // 重型敌人子弹稍慢
+    if (type == 2) bulletVY = 4;
+    
+    float bulletVX = 0;
+    if (type == 3) {
+        bulletVX = ((std::rand() % 3) - 1) * 2.0f;
+        bulletVY = 5.5f;
+    }
     
     return std::make_unique<Bullet>(
         x + width / 2 - 3,
         y + height,
         6, 12,
-        0, bulletVY,  // 向下移动
-        false         // 敌人子弹
+        bulletVX, bulletVY,
+        false
     );
 }
 
@@ -104,9 +126,10 @@ void Enemy::takeDamage(int damage) {
 
 int Enemy::getScoreValue() const {
     switch (type) {
-        case 0: return 10;  // 普通敌人
-        case 1: return 15;  // 快速敌人
-        case 2: return 30;  // 重型敌人
+        case 0: return 10;
+        case 1: return 15;
+        case 2: return 30;
+        case 3: return 50;
         default: return 10;
     }
 }

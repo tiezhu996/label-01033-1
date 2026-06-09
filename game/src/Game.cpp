@@ -2,6 +2,11 @@
 #include <cstdlib>
 #include <ctime>
 #include <algorithm>
+#include <fstream>
+
+#ifdef __EMSCRIPTEN__
+#include <emscripten.h>
+#endif
 
 Game::Game()
     : window(nullptr)
@@ -10,6 +15,7 @@ Game::Game()
     , state(GameState::MENU)
     , score(0)
     , highScore(0)
+    , newRecord(false)
     , enemySpawnTimer(0)
     , enemySpawnInterval(90)
     , screenWidth(800)
@@ -62,6 +68,8 @@ bool Game::init(const std::string& title, int width, int height) {
     
     running = true;
     lastTime = SDL_GetTicks();
+    
+    loadHighScore();
     
     return true;
 }
@@ -215,6 +223,8 @@ void Game::update() {
     if (player->getLives() <= 0) {
         if (score > highScore) {
             highScore = score;
+            newRecord = true;
+            saveHighScore();
         }
         state = GameState::GAME_OVER;
     }
@@ -272,9 +282,19 @@ void Game::render() {
 }
 
 void Game::spawnEnemy() {
-    int x = std::rand() % (screenWidth - 40);
-    int type = std::rand() % 3; // 3种敌人类型
-    auto enemy = std::make_unique<Enemy>(x, -50, 40, 40, type);
+    int type;
+    int ew = 40, eh = 40;
+    
+    if (std::rand() % 100 < 10) {
+        type = 3;
+        ew = 50;
+        eh = 50;
+    } else {
+        type = std::rand() % 3;
+    }
+    
+    int x = std::rand() % (screenWidth - ew);
+    auto enemy = std::make_unique<Enemy>(x, -50, ew, eh, type);
     enemy->setBounds(0, screenWidth, 0, screenHeight);
     enemies.push_back(std::move(enemy));
 }
@@ -408,6 +428,7 @@ void Game::resetGame() {
     player->reset(screenWidth / 2 - 25, screenHeight - 80);
     
     score = 0;
+    newRecord = false;
     combo = 0;
     comboTimer = 0;
     bombEffect = 0;
@@ -505,7 +526,44 @@ void Game::renderGameOver() {
     snprintf(highScoreText, sizeof(highScoreText), "High Score: %d", highScore);
     renderer->renderText(highScoreText, screenWidth / 2 - 80, 320, {255, 215, 0, 255});
     
+    if (newRecord) {
+        int pulse = (SDL_GetTicks() / 300) % 2;
+        SDL_Color recordColor = pulse ? SDL_Color{255, 255, 0, 255} : SDL_Color{255, 100, 0, 255};
+        renderer->renderText("NEW RECORD!", screenWidth / 2 - 80, 360, recordColor, 1.5f);
+    } else {
+        renderer->renderText("NO NEW RECORD", screenWidth / 2 - 80, 360, {120, 120, 120, 255});
+    }
+    
     renderer->renderText("Press ENTER to return", screenWidth / 2 - 110, 420, {200, 200, 200, 255});
+}
+
+void Game::loadHighScore() {
+#ifdef __EMSCRIPTEN__
+    highScore = EM_ASM_INT({
+        var val = localStorage.getItem('spaceShooterHighScore');
+        return val ? parseInt(val) : 0;
+    });
+#else
+    std::ifstream file("highscore.dat");
+    if (file.is_open()) {
+        file >> highScore;
+        file.close();
+    }
+#endif
+}
+
+void Game::saveHighScore() {
+#ifdef __EMSCRIPTEN__
+    EM_ASM({
+        localStorage.setItem('spaceShooterHighScore', $0.toString());
+    }, highScore);
+#else
+    std::ofstream file("highscore.dat");
+    if (file.is_open()) {
+        file << highScore;
+        file.close();
+    }
+#endif
 }
 
 void Game::clean() {
