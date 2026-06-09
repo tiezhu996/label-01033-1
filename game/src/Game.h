@@ -41,6 +41,8 @@ private:
     void renderUI();
     void renderMenu();
     void renderGameOver();
+    void loadHighScore();
+    void saveHighScore();
     
     SDL_Window* window;
     SDL_Renderer* sdlRenderer;
@@ -56,13 +58,14 @@ private:
     GameState state;
     int score;
     int highScore;
+    bool newRecord;
     int enemySpawnTimer;
     int enemySpawnInterval;
     int screenWidth;
     int screenHeight;
-    int bombEffect;  // 炸弹效果计时
-    int combo;       // 连击数
-    int comboTimer;  // 连击计时
+    int bombEffect;
+    int combo;
+    int comboTimer;
     
     Uint32 lastTime;
     float deltaTime;
