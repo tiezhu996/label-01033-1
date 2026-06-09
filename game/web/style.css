@@ -203,6 +203,10 @@ body {
 .enemy-icon.green { color: #50c850; }
 .enemy-icon.yellow { color: #c8c850; }
 .enemy-icon.red { color: #c85050; }
+.enemy-icon.elite { 
+    color: #b432c8;
+    text-shadow: 0 0 8px rgba(255, 215, 0, 0.6);
+}
 
 /* Footer */
 .footer {

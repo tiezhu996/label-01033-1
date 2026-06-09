@@ -2,6 +2,8 @@
 #include <cstdlib>
 #include <ctime>
 #include <algorithm>
+#include <emscripten.h>
+#include <emscripten/html5.h>
 
 Game::Game()
     : window(nullptr)
@@ -10,6 +12,7 @@ Game::Game()
     , state(GameState::MENU)
     , score(0)
     , highScore(0)
+    , newHighScore(false)
     , enemySpawnTimer(0)
     , enemySpawnInterval(90)
     , screenWidth(800)
@@ -59,6 +62,9 @@ bool Game::init(const std::string& title, int width, int height) {
     // 初始化玩家
     player = std::make_unique<Player>(width / 2 - 25, height - 80, 50, 50);
     player->setBounds(0, width, 0, height);
+    
+    // 加载历史最高分
+    loadHighScore();
     
     running = true;
     lastTime = SDL_GetTicks();
@@ -213,8 +219,11 @@ void Game::update() {
     
     // 检查游戏结束
     if (player->getLives() <= 0) {
+        newHighScore = false;
         if (score > highScore) {
             highScore = score;
+            newHighScore = true;
+            saveHighScore();
         }
         state = GameState::GAME_OVER;
     }
@@ -273,7 +282,15 @@ void Game::render() {
 
 void Game::spawnEnemy() {
     int x = std::rand() % (screenWidth - 40);
-    int type = std::rand() % 3; // 3种敌人类型
+    int type;
+    
+    // 10%概率生成精英敌人
+    if (std::rand() % 100 < 10) {
+        type = 3;
+    } else {
+        type = std::rand() % 3; // 原有3种敌人类型
+    }
+    
     auto enemy = std::make_unique<Enemy>(x, -50, 40, 40, type);
     enemy->setBounds(0, screenWidth, 0, screenHeight);
     enemies.push_back(std::move(enemy));
@@ -408,6 +425,7 @@ void Game::resetGame() {
     player->reset(screenWidth / 2 - 25, screenHeight - 80);
     
     score = 0;
+    newHighScore = false;
     combo = 0;
     comboTimer = 0;
     bombEffect = 0;
@@ -505,6 +523,25 @@ void Game::renderGameOver() {
     snprintf(highScoreText, sizeof(highScoreText), "High Score: %d", highScore);
     renderer->renderText(highScoreText, screenWidth / 2 - 80, 320, {255, 215, 0, 255});
     
+    // 显示新纪录提示
+    if (newHighScore) {
+        // 闪烁效果
+        int flash = (SDL_GetTicks() / 300) % 2;
+        if (flash == 0) {
+            renderer->renderText("NEW HIGH SCORE!", screenWidth / 2 - 95, 360, {0, 255, 255, 255});
+        } else {
+            renderer->renderText("NEW HIGH SCORE!", screenWidth / 2 - 95, 360, {255, 255, 0, 255});
+        }
+    } else {
+        // 未破纪录提示
+        int diff = highScore - score;
+        if (diff > 0) {
+            char diffText[64];
+            snprintf(diffText, sizeof(diffText), "%d points to beat!", diff);
+            renderer->renderText(diffText, screenWidth / 2 - 70, 360, {150, 150, 255, 255});
+        }
+    }
+    
     renderer->renderText("Press ENTER to return", screenWidth / 2 - 110, 420, {200, 200, 200, 255});
 }
 
@@ -525,4 +562,24 @@ void Game::clean() {
         window = nullptr;
     }
     SDL_Quit();
+}
+
+void Game::loadHighScore() {
+    // 使用Emscripten从localStorage读取最高分
+    int savedHighScore = EM_ASM_INT({
+        var highScore = localStorage.getItem('spaceShooterHighScore');
+        if (highScore !== null) {
+            return parseInt(highScore);
+        }
+        return 0;
+    });
+    
+    highScore = savedHighScore;
+}
+
+void Game::saveHighScore() {
+    // 使用Emscripten保存最高分到localStorage
+    EM_ASM({
+        localStorage.setItem('spaceShooterHighScore', $0);
+    }, highScore);
 }

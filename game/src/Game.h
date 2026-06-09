@@ -41,6 +41,8 @@ private:
     void renderUI();
     void renderMenu();
     void renderGameOver();
+    void loadHighScore();
+    void saveHighScore();
     
     SDL_Window* window;
     SDL_Renderer* sdlRenderer;
@@ -56,6 +58,7 @@ private:
     GameState state;
     int score;
     int highScore;
+    bool newHighScore;
     int enemySpawnTimer;
     int enemySpawnInterval;
     int screenWidth;
