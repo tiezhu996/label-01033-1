@@ -19,6 +19,7 @@ public:
     int getHeight() const { return height; }
     int getType() const { return type; }
     int getHealth() const { return health; }
+    int getMaxHealth() const { return maxHealth; }
     bool isDestroyed() const { return health <= 0; }
     int getScoreValue() const;
     
@@ -28,6 +29,7 @@ private:
     int width, height;
     int type;
     int health;
+    int maxHealth;
     int shootCooldown;
     int shootInterval;
     int movePattern;
